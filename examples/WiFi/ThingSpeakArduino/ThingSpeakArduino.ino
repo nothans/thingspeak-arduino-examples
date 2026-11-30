@@ -9,7 +9,24 @@
 #define TS_ENABLE_SSL      // send over HTTPS; this line goes before the ThingSpeak include
 #include <ThingSpeak.h>    // the ThingSpeak library always comes after the Wi-Fi include
 
+#if defined(ARDUINO_UNOWIFIR4)
+// On the UNO R4 WiFi (Arduino UNO R4 Boards 1.6.0), WiFiSSLClient's peek() asks the Wi-Fi module for the next byte
+// instead of looking at the bytes the board has already received, so the ThingSpeak library reads every reply's status
+// as 0 although the update was stored. This client peeks at the received bytes instead.
+// Reported as https://github.com/arduino/ArduinoCore-renesas/issues/563; remove this once a core release fixes it.
+class R4SSLClient : public WiFiSSLClient {
+public:
+  int peek() override {
+    if (available() <= 0) {  // available() also fetches waiting bytes into the receive buffer
+      return -1;
+    }
+    return rx_buffer->peek();
+  }
+};
+R4SSLClient client;
+#else
 WiFiSSLClient client;
+#endif
 
 const unsigned long SEND_EVERY_MS = 20000;  // a free ThingSpeak account takes one update every 15 seconds
 

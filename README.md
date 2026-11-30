@@ -54,15 +54,32 @@ int status = ThingSpeak.writeFields(SECRET_CH_ID, SECRET_WRITE_APIKEY);
 
 ## Tested
 
-- Compiled on 2026-11-29 for every board in the table with arduino-cli 1.6.0 (cores renesas_uno 1.6.0, samd 1.8.14, avr 1.8.8; ThingSpeak 2.1.1, WiFiNINA 2.1.1, Ethernet 2.0.2), with no compiler warnings from the sketches.
+- Run on an UNO R4 WiFi (Wi-Fi firmware 0.4.1) on 2026-11-30. `ThingSpeakArduino` sent four updates in 75 seconds, and `TalkBack_LED` ran two queued commands:
+
+  ```text
+  Wi-Fi connected
+  Sent A0=306 A1=337
+  Wi-Fi connected
+  Sent A0=312 A1=341
+  ```
+
+  ```text
+  Connecting to <your network>
+  LED_ON: the LED is on.
+  LED_OFF: the LED is off.
+  ```
+
+- The MKR WiFi 1010, Nano 33 IoT, and Ethernet sketches were compiled, not run on a board.
+- Compiled on 2026-11-30 for every board in the table with arduino-cli 1.6.0 (cores renesas_uno 1.6.0, samd 1.8.14, avr 1.8.8; ThingSpeak 2.1.1, WiFiNINA 2.1.1, Ethernet 2.0.2), with no compiler warnings from the sketches.
 - `tools/compile.sh` also checks that each Wi-Fi data sketch uses a secure client and that the library did not fall back to HTTP.
   A control build that must fall back does, and two broken copies (a plain client, the library included before the Wi-Fi header) each fail the check.
 - `TalkBack_LED`'s request, sent byte for byte to `api.thingspeak.com` with a wrong key, got the documented `401` and `error_auth_required`, which the sketch reports.
-- For this update the sketches were compiled, not run on a board.
 
 ## Limits
 
 - The free ThingSpeak plan accepts one channel update every 15 seconds.
+- On the UNO R4 WiFi, `WiFiSSLClient::peek()` in Arduino UNO R4 Boards 1.6.0 asks the Wi-Fi module instead of reading the bytes already received, so the ThingSpeak library reports `0` for every HTTPS update even though it is stored ([arduino/ArduinoCore-renesas#563](https://github.com/arduino/ArduinoCore-renesas/issues/563)).
+  `ThingSpeakArduino` includes a small client that works around it on that board.
 - The Ethernet shields have no TLS, so the Ethernet sketches send over HTTP, and the Write API Key crosses the network in the clear.
 - `TalkBack_LED` knows two commands, `LED_ON` and `LED_OFF`, matched exactly; anything else is printed and skipped.
 
