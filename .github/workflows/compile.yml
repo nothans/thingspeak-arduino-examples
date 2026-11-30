@@ -1,0 +1,21 @@
+name: compile
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 6 1 * *"  # monthly, to catch a core or library update that breaks a sketch
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install cores and libraries
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:renesas_uno arduino:samd arduino:avr
+          arduino-cli lib install ThingSpeak@2.1.1 WiFiNINA Ethernet
+      - name: Compile every sketch for every board
+        run: sh tools/compile.sh

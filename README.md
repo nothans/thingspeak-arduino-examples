@@ -1,25 +1,84 @@
-# ThingSpeak
+# ThingSpeak Arduino examples
 
-[ThingSpeak](http://www.thingspeak.com) is an open "Internet of Things" application and API to store and retrieve data from things using HTTP over the Internet or via a Local Area Network. With ThingSpeak, you can create sensor logging applications, location tracking applications, and a social network of things with status updates.
+Arduino sketches that send data to a [ThingSpeak](https://thingspeak.mathworks.com/) channel from Wi-Fi and Ethernet boards, and take commands from a ThingSpeak TalkBack queue.
+The data sketches use the official [ThingSpeak library](https://github.com/mathworks/thingspeak-arduino) by MathWorks.
 
-In addition to storing and retrieving numeric and alphanumeric data, the ThingSpeak API allows for numeric data processing such as timescaling, averaging, median, summing, and rounding. Each ThingSpeak Channel supports data entries of up to 8 data fields, latitude, longitude, elevation, and status. The channel feeds support JSON, XML, and CSV formats for integration into applications.
+[![compile](https://github.com/nothans/thingspeak-arduino-examples/actions/workflows/compile.yml/badge.svg)](https://github.com/nothans/thingspeak-arduino-examples/actions/workflows/compile.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 
-The ThingSpeak application also features time zone management, read/write API key management and JavaScript-based charts from Highslide Software / Torstein Hønsi.
+The Wi-Fi sketches run on the Arduino UNO R4 WiFi, MKR WiFi 1010, and Nano 33 IoT, and talk to ThingSpeak over HTTPS.
+The Ethernet sketches run on an Uno or Mega with an Ethernet shield, over HTTP.
 
-Support for ThingSpeak is available on the [ThingSpeak Community](http://community.thingspeak.com/) site which features a [Blog](http://community.thingspeak.com/), [Forum](http://community.thingspeak.com/forum/), [Documentation](https://thingspeak.com/docs), and [Tutorials](https://thingspeak.com/docs/tutorials).
+## Quick start
 
-# Arduino
+1. In the Arduino IDE 2, install the board package from the Boards Manager: **Arduino UNO R4 Boards** for the UNO R4 WiFi, or **Arduino SAMD Boards** for the MKR WiFi 1010 and Nano 33 IoT.
+2. Install **ThingSpeak by MathWorks** from the Library Manager, plus **WiFiNINA** for the MKR WiFi 1010 or Nano 33 IoT.
+3. Create a channel at [thingspeak.mathworks.com](https://thingspeak.mathworks.com/) with Field 1 and Field 2 turned on.
+4. Open `examples/WiFi/ThingSpeakArduino` and fill in `arduino_secrets.h` with the Wi-Fi name and password, the channel number, and the Write API Key.
+5. Upload, then open the Serial Monitor at 115200 baud.
+   Each line shows the two readings sent, or the library's status code when a write fails.
 
-Arduino is an open-source electronics prototyping platform based on flexible, easy-to-use hardware and software. It's intended for artists, designers, hobbyists, and anyone interested in creating interactive objects or environments.
+The same steps with [arduino-cli](https://arduino.github.io/arduino-cli/) for an UNO R4 WiFi, after filling in `arduino_secrets.h` (put your board's port after `-p`):
 
-Support for Arduino is available at [Arduino.cc](http://www.arduino.cc)
+```sh
+arduino-cli core install arduino:renesas_uno
+arduino-cli lib install ThingSpeak
+arduino-cli compile --upload -p COM5 --fqbn arduino:renesas_uno:unor4wifi examples/WiFi/ThingSpeakArduino
+arduino-cli monitor -p COM5 -c baudrate=115200
+```
 
-# Examples
+## Example
 
-### Ethernet
+The part of `ThingSpeakArduino` that sends two analog readings in one update every 20 seconds (excerpt):
 
-Examples are hosted on the [ThingSpeak Support Library for Arduino](https://github.com/mathworks/thingspeak-arduino/tree/master/examples/ArduinoEthernet)
+```cpp
+int a0 = analogRead(A0);
+int a1 = analogRead(A1);
+ThingSpeak.setField(1, a0);
+ThingSpeak.setField(2, a1);
 
-### Yun
+int status = ThingSpeak.writeFields(SECRET_CH_ID, SECRET_WRITE_APIKEY);
+```
 
-Examples are hosted on the [ThingSpeak Support Library for Arduino](https://github.com/mathworks/thingspeak-arduino/tree/master/examples/ArduinoYun)
+## Sketches
+
+| Sketch | Boards | What it does |
+|---|---|---|
+| [`WiFi/ThingSpeakArduino`](examples/WiFi/ThingSpeakArduino) | UNO R4 WiFi, MKR WiFi 1010, Nano 33 IoT | Sends A0 and A1 to Fields 1 and 2 over HTTPS |
+| [`WiFi/TalkBack_LED`](examples/WiFi/TalkBack_LED) | UNO R4 WiFi, MKR WiFi 1010, Nano 33 IoT | Turns the built-in LED on and off with `LED_ON` and `LED_OFF` commands from a TalkBack queue, over HTTPS |
+| [`Ethernet/Arduino_Ethernet_to_ThingSpeak`](examples/Ethernet/Arduino_Ethernet_to_ThingSpeak) | Uno, Mega 2560, UNO R4 Minima, with an Ethernet shield (W5100 or W5500) | Sends A0 to Field 1 |
+| [`Ethernet/Arduino_Ethernet_Multiple_Fields`](examples/Ethernet/Arduino_Ethernet_Multiple_Fields) | Uno, Mega 2560, UNO R4 Minima, with an Ethernet shield (W5100 or W5500) | Sends A0, A1, and a status message in one update |
+
+- The Wi-Fi sketches are written for the UNO R4 WiFi; for the MKR WiFi 1010 or Nano 33 IoT, change `#include <WiFiS3.h>` to `#include <WiFiNINA.h>`, and nothing else changes
+- Every sketch prints why a request failed: the library's status code, or TalkBack's reply
+- `TalkBack_LED` asks for the next command every 15 seconds; ThingSpeak removes each command from the queue as it hands it out
+
+## Tested
+
+- Compiled on 2026-11-29 for every board in the table with arduino-cli 1.6.0 (cores renesas_uno 1.6.0, samd 1.8.14, avr 1.8.8; ThingSpeak 2.1.1, WiFiNINA 2.1.1, Ethernet 2.0.2), with no compiler warnings from the sketches.
+- `tools/compile.sh` also checks that each Wi-Fi data sketch uses a secure client and that the library did not fall back to HTTP.
+  A control build that must fall back does, and two broken copies (a plain client, the library included before the Wi-Fi header) each fail the check.
+- `TalkBack_LED`'s request, sent byte for byte to `api.thingspeak.com` with a wrong key, got the documented `401` and `error_auth_required`, which the sketch reports.
+- For this update the sketches were compiled, not run on a board.
+
+## Limits
+
+- The free ThingSpeak plan accepts one channel update every 15 seconds.
+- The Ethernet shields have no TLS, so the Ethernet sketches send over HTTP, and the Write API Key crosses the network in the clear.
+- `TalkBack_LED` knows two commands, `LED_ON` and `LED_OFF`, matched exactly; anything else is printed and skipped.
+
+## Documentation
+
+- [Send Data to ThingSpeak with Arduino](https://nothans.com/thingspeak-tutorials/arduino/send-data-to-thingspeak-with-arduino): the step-by-step tutorial for the Wi-Fi boards
+- [Using an Arduino + Ethernet Shield to Update a ThingSpeak Channel](https://nothans.com/thingspeak-tutorials/arduino/using-an-arduino-ethernet-shield-to-update-a-thingspeak-channel): the tutorial for the Ethernet sketches
+- [TalkBack App](https://www.mathworks.com/help/thingspeak/talkback-app.html) and [Execute TalkBack Command](https://www.mathworks.com/help/thingspeak/executetalkbackcommand.html) in the ThingSpeak documentation
+- [ThingSpeak library for Arduino](https://github.com/mathworks/thingspeak-arduino): the library's API and more examples
+- [thingspeak-esp-examples](https://github.com/nothans/thingspeak-esp-examples): the same idea for the ESP32 and ESP8266
+
+## Development
+
+`sh tools/compile.sh` builds every sketch for every board it names and runs the HTTPS checks.
+It needs arduino-cli with the cores and libraries listed at the top of the script, and CI runs it on every push and once a month.
+
+## License
+
+[MIT](LICENSE)
